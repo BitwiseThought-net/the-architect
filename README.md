@@ -1,3 +1,4 @@
+[![Secret scan](https://github.com/BitwiseThought-net/the-architect/actions/workflows/secret-scan.yml/badge.svg)](https://github.com/BitwiseThought-net/the-architect/actions/workflows/secret-scan.yml)
 [![Tests](https://github.com/BitwiseThought-net/the-architect/actions/workflows/tests.yml/badge.svg)](https://github.com/BitwiseThought-net/the-architect/actions/workflows/tests.yml)
 [![Coverage](https://raw.githubusercontent.com/BitwiseThought-net/the-architect/main/badges/coverage-badge.svg)](https://github.com/BitwiseThought-net/the-architect/actions/workflows/tests.yml)
 [![Tests Passing](https://raw.githubusercontent.com/BitwiseThought-net/the-architect/main/badges/tests-badge.svg)](https://github.com/BitwiseThought-net/the-architect/actions/workflows/tests.yml)
