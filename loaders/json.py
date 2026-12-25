@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 from ai_layer.orchestrator import Knowledge
 
 def get_source(file_path):
@@ -13,7 +14,7 @@ def get_source(file_path):
 
     if Knowledge and hasattr(Knowledge, "JSON"):
         return Knowledge.JSON(
-            file_path=file_path,
+            file_paths=[Path(file_path)],
             metadata={"source": file_name, "type": "json"}
         )
 

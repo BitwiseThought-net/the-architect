@@ -101,18 +101,40 @@ def load_agent_and_tools(agent_config, llm):
         log_error(f"Failed to initialize multi-framework agent {agent_name}: {e}")
         return None, None
 
-def wait_for_llm(url, model):
+def parse_cli_args(args):
+    """
+    Splits command-line arguments into (target_agent_name, instruction).
+    Supports `main.py "do X"` and `main.py --agent coder "do X"`.
+    """
+    if not args:
+        return None, None
+    if args[0] == "--agent":
+        if len(args) < 3:
+            raise ValueError('Usage: main.py --agent <name> "<instruction>"')
+        return args[1].lower().strip(), " ".join(args[2:])
+    return None, " ".join(args)
+
+def append_context(context, agent_name, result, limit):
+    """Adds a step result to the shared history, keeping the newest `limit` characters."""
+    context += f"\n--- Output from {agent_name} ---\n{result}\n"
+    return context[-limit:] if limit > 0 else ""
+
+def wait_for_llm(url, model, api_key=None):
+    """Blocks until LiteLLM lists the model, and returns the id it is served under."""
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    accepted = (model, f"ollama/{model}")
     log_action(f"Verifying {model} is ready in LiteLLM...")
     start_time = time.time()
     while True:
         update_heartbeat()
         try:
-            response = requests.get(f"{url}/models", timeout=5)
+            response = requests.get(f"{url}/models", headers=headers, timeout=5)
             if response.status_code == 200:
                 models = response.json().get('data', [])
-                if any(m['id'] == f"ollama/{model}" for m in models):
-                    log_text(f"Model {model} confirmed ready!")
-                    break
+                served = next((m['id'] for m in models if m['id'] in accepted), None)
+                if served:
+                    log_text(f"Model {served} confirmed ready!")
+                    return served
         except Exception: pass
         if time.time() - start_time > 600:
             raise TimeoutError(f"LiteLLM timeout for {model}")
@@ -178,33 +200,34 @@ def run_mission():
     global llm_config
     update_heartbeat()
     
-    target_agent_name = None
-    terminal_instruction = None
+    try:
+        target_agent_name, terminal_instruction = parse_cli_args(sys.argv[1:])
+    except ValueError as e:
+        log_error(str(e)); return
 
-    if len(sys.argv) > 1:
-        if sys.argv == "--agent" and len(sys.argv) > 3:
-            target_agent_name = sys.argv.lower().strip()
-            terminal_instruction = sys.argv
-            log_action(f"📥 Target command routing initialized: Agent='{target_agent_name}'")
-        else:
-            terminal_instruction = sys.argv
-            log_action(f"📥 Global terminal instruction received (routing to initial agent): '{terminal_instruction}'")
+    if target_agent_name:
+        log_action(f"📥 Target command routing initialized: Agent='{target_agent_name}'")
+    elif terminal_instruction:
+        log_action(f"📥 Global terminal instruction received (routing to initial agent): '{terminal_instruction}'")
 
     model_name = get_config_value("MODEL_NAME", "qwen3.8:latest")
     litellm_url = get_config_value("LITELLM_URL", "http://ai-litellm:4000/v1")
     project_id = get_config_value("PROJECT_NAME", "ai_architect").lower().replace("-", "_").replace(" ", "_")
     
+    api_key = get_config_value("LITELLM_MASTER_KEY") or get_config_value("OPENAI_API_KEY", "sk-local-1234")
+
     try:
-        wait_for_llm(litellm_url, model_name)
+        served_model = wait_for_llm(litellm_url, model_name, api_key) or model_name
     except TimeoutError as e:
         log_error(str(e)); return
 
     llm_config = {
-        "model": f"ollama/{model_name}",
+        # LiteLLM is an OpenAI-compatible proxy, so talk to it with that protocol
+        "model": f"openai/{served_model}",
         "base_url": litellm_url,
-        "api_key": get_config_value("OPENAI_API_KEY", "sk-local-1234"),
+        "api_key": api_key,
         "temperature": float(get_config_value("TEMPERATURE", 0.3)),
-        "max_tokens": get_config_value("MAX_TOKENS", 4096)
+        "max_tokens": int(get_config_value("MAX_TOKENS", 4096))
     }
 
     team_file = get_config_value("TEAM_CONFIG", "team.json")
@@ -221,6 +244,19 @@ def run_mission():
     log_action("Starting hot-swappable nested hybrid agent execution pipeline...")
     running_context = ""
     global_task_counter = 1
+
+    if target_agent_name and not any(a['name'].lower() == target_agent_name for a in active_agents):
+        log_error(f"Mission aborted: no active agent named '{target_agent_name}' in {team_file}."); return
+
+    context_limit = int(get_config_value("MAX_CONTEXT_CHARS", 12000))
+    # Without this, CrewAI embeds knowledge with OpenAI instead of the local model
+    embedder = {
+        "provider": "ollama",
+        "config": {
+            "model_name": get_config_value("EMBEDDING_MODEL", "nomic-embed-text"),
+            "url": get_config_value("OLLAMA_URL", "http://ai-ollama:11434").rstrip("/") + "/api/embeddings",
+        },
+    }
 
     for idx, item in enumerate(active_agents):
         update_heartbeat()
@@ -263,6 +299,8 @@ def run_mission():
                 expected_output = "Provide complete terminal request output summary package."
                 log_text(f"🎯 Dynamic instruction override applied explicitly to: {agent_name} (Task Step {sub_idx + 1})")
 
+            # Kept separate so saved ledgers don't nest earlier results inside each other
+            base_description = task_description
             if running_context:
                 task_description += f"\n\nHISTORICAL CONTEXT FROM PREVIOUS TASKS:\n{running_context}"
 
@@ -282,7 +320,8 @@ def run_mission():
                     agents=[agent],
                     tasks=[task_instance],
                     verbose=get_config_value("VERBOSE", True),
-                    knowledge_sources=current_knowledge_sources
+                    knowledge_sources=current_knowledge_sources,
+                    embedder=embedder
                 )
                 
                 log_action(f"🚀 [Global Step #{global_task_counter}] Running {agent_name} Sub-Task {sub_idx + 1}/{len(task_entries)} on [{agent_framework}]")
@@ -290,13 +329,15 @@ def run_mission():
                 step_result = str(step_crew.kickoff())
                 clear_mission_timeout()
 
+            running_context = append_context(running_context, agent_name, step_result, context_limit)
+
             # 3. ROUTE LOGS LIVE (Guaranteed Execution Pass)
             try:
                 persist_agent_knowledge(
                     agent_name=agent_name,
                     framework=agent_framework,
                     task_index=global_task_counter,
-                    description=task_description,
+                    description=base_description,
                     result=step_result,
                     agent_template=agent_specific_template
                 )
