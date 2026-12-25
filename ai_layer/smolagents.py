@@ -9,7 +9,7 @@ from smolagents import CodeAgent, LiteLLMModel, Tool
 class LLM:
     def __init__(self, model, base_url, api_key, temperature=0.3, max_tokens=4096, **kwargs):
         # smolagents leverages LiteLLM models seamlessly via LiteLLMModel
-        self.model_name = model if model.startswith("ollama/") else f"ollama/{model}"
+        self.model_name = model if model.startswith(("ollama/", "openai/")) else f"ollama/{model}"
 
         # Override environment configurations locally so LiteLLM client initializes properly
         os.environ["OPENAI_API_KEY"] = api_key

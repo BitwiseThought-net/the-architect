@@ -68,7 +68,7 @@ class TestGetAllKnowledgeSources:
         monkeypatch.setitem(sys.modules, "loaders.qux", fake_loader)
 
         sources = km.get_all_knowledge_sources()
-        assert sources == ["SOURCE::notes.qux"]
+        assert sources == [f"SOURCE::{os.path.join('knowledge', 'notes.qux')}"]
 
     def test_loader_returning_none_is_excluded(self, isolated_cwd, monkeypatch):
         knowledge_dir = isolated_cwd / "knowledge"
@@ -107,7 +107,7 @@ class TestGetAllKnowledgeSources:
         monkeypatch.setitem(sys.modules, "loaders.qux2", fake_fine)
 
         sources = km.get_all_knowledge_sources()
-        assert sources == ["OK::fine.qux2"]
+        assert sources == [f"OK::{os.path.join('knowledge', 'fine.qux2')}"]
 
     def test_files_with_unrecognized_extension_are_skipped(self, isolated_cwd):
         knowledge_dir = isolated_cwd / "knowledge"

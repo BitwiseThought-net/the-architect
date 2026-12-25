@@ -17,11 +17,11 @@ import main
 @pytest.fixture(autouse=True)
 def no_real_llm_wait(monkeypatch):
     """Every test here should short-circuit past the network-polling step."""
-    monkeypatch.setattr(main, "wait_for_llm", lambda url, model: None)
+    monkeypatch.setattr(main, "wait_for_llm", lambda *args: None)
 
 
 def test_returns_early_when_llm_wait_times_out(isolated_cwd, no_env_leak, monkeypatch):
-    def raise_timeout(url, model):
+    def raise_timeout(url, model, api_key):
         raise TimeoutError(f"LiteLLM timeout for {model}")
     monkeypatch.setattr(main, "wait_for_llm", raise_timeout)
     # team.json deliberately not created: if run_mission proceeded past the
@@ -74,19 +74,60 @@ def test_skips_agent_when_framework_adapter_fails_to_load(isolated_cwd, no_env_l
     assert result == "Complete Swarm Operation Successful."
 
 
-def test_terminal_instruction_branch_logs_when_argv_has_extra_args(isolated_cwd, no_env_leak, monkeypatch):
-    """
-    Covers the len(sys.argv) > 1 guard's simple branch: a non-empty argv
-    routes into the "global terminal instruction" logging path. Note the
-    sibling `sys.argv == "--agent"` branch immediately above it compares
-    the whole argv *list* to the literal string "--agent", which can never
-    be True in Python - that specific branch is dead code as written, so
-    it isn't (and can't meaningfully be) exercised here.
-    """
-    monkeypatch.setattr(main.sys, "argv", ["main.py", "do something interesting"])
-    (isolated_cwd / "team.json").write_text(json.dumps({"active_agents": []}))
-    result = main.run_mission()
-    assert result == "Complete Swarm Operation Successful."
+def test_parse_cli_args():
+    assert main.parse_cli_args([]) == (None, None)
+    assert main.parse_cli_args(["do", "this"]) == (None, "do this")
+    assert main.parse_cli_args(["--agent", "Coder", "fix it"]) == ("coder", "fix it")
+    with pytest.raises(ValueError):
+        main.parse_cli_args(["--agent", "coder"])
+
+
+def test_append_context_keeps_newest_text_within_limit():
+    context = main.append_context("", "a", "x" * 50, 1000)
+    context = main.append_context(context, "b", "NEWEST", 40)
+    assert len(context) == 40
+    assert context.endswith("NEWEST\n")
+
+
+def _run_two_agents(isolated_cwd, monkeypatch, argv):
+    """Runs agents "a" and "b" with a stand-in framework; returns (descriptions, ledgers)."""
+    descriptions, ledgers = [], []
+
+    class Task:
+        def __init__(self, description, **kwargs):
+            descriptions.append(description)
+
+    class Crew:
+        def __init__(self, **kwargs):
+            pass
+
+        def kickoff(self):
+            return f"RESULT-{len(descriptions)}"
+
+    layer = type("Layer", (), {"Task": Task, "Crew": Crew})
+    monkeypatch.setattr(main, "load_agent_and_tools", lambda config, llm: (object(), layer))
+    monkeypatch.setattr(main, "persist_agent_knowledge", lambda **kw: ledgers.append(kw))
+    monkeypatch.setattr(main.sys, "argv", ["main.py", *argv])
+    (isolated_cwd / "team.json").write_text(json.dumps({"active_agents": [{"name": "a"}, {"name": "b"}]}))
+    main.run_mission()
+    return descriptions, ledgers
+
+
+def test_later_agents_receive_earlier_results(isolated_cwd, no_env_leak, monkeypatch):
+    descriptions, ledgers = _run_two_agents(isolated_cwd, monkeypatch, [])
+    assert "RESULT-1" in descriptions[1]
+    assert "RESULT-1" not in ledgers[1]["description"]
+
+
+def test_agent_flag_routes_instruction_to_that_agent(isolated_cwd, no_env_leak, monkeypatch):
+    descriptions, _ = _run_two_agents(isolated_cwd, monkeypatch, ["--agent", "b", "fix it"])
+    assert "fix it" not in descriptions[0].split("HISTORICAL")[0]
+    assert descriptions[1].startswith("Execute user terminal instruction: fix it")
+
+
+def test_unknown_agent_aborts_without_running(isolated_cwd, no_env_leak, monkeypatch):
+    descriptions, _ = _run_two_agents(isolated_cwd, monkeypatch, ["--agent", "nobody", "fix it"])
+    assert descriptions == []
 
 
 class _FakeTask:

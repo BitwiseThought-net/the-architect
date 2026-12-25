@@ -53,8 +53,7 @@ def get_all_knowledge_sources():
 
         try:
             loader_module = importlib.import_module(f"loaders.{ext}")
-#            source = loader_module.get_source(file_path)
-            source = loader_module.get_source(file)
+            source = loader_module.get_source(file_path)
             if source:
                 sources.append(source)
                 log_text(f"Successfully loaded {file} using '{ext}' loader.")

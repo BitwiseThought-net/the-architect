@@ -5,6 +5,7 @@
   "EMBEDDING_MODEL": "nomic-embed-text",
   "TEMPERATURE": 0.3,
   "MAX_TOKENS": 4096,
+  "MAX_CONTEXT_CHARS": 12000,
   "OPENAI_API_KEY": "sk-local-1234",
   "ANTHROPIC_API_KEY": "ollama",
   "MAX_RETRIES": 3,

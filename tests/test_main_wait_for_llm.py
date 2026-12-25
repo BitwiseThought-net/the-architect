@@ -17,7 +17,7 @@ class FakeResponse:
 def test_returns_immediately_when_model_already_ready(monkeypatch):
     calls = {"n": 0}
 
-    def fake_get(url, timeout=None):
+    def fake_get(url, headers=None, timeout=None):
         calls["n"] += 1
         return FakeResponse(200, {"data": [{"id": "ollama/mymodel"}]})
 
@@ -34,7 +34,7 @@ def test_retries_until_model_appears(monkeypatch):
         FakeResponse(200, {"data": [{"id": "ollama/mymodel"}]}),
     ]
 
-    def fake_get(url, timeout=None):
+    def fake_get(url, headers=None, timeout=None):
         return responses.pop(0)
 
     sleep_calls = {"n": 0}
@@ -48,7 +48,7 @@ def test_retries_until_model_appears(monkeypatch):
 def test_non_200_response_is_treated_as_not_ready(monkeypatch):
     responses = [FakeResponse(503), FakeResponse(200, {"data": [{"id": "ollama/mymodel"}]})]
 
-    def fake_get(url, timeout=None):
+    def fake_get(url, headers=None, timeout=None):
         return responses.pop(0)
 
     monkeypatch.setattr(requests, "get", fake_get)
@@ -60,7 +60,7 @@ def test_non_200_response_is_treated_as_not_ready(monkeypatch):
 def test_connection_exception_is_swallowed_and_retried(monkeypatch):
     attempts = {"n": 0}
 
-    def fake_get(url, timeout=None):
+    def fake_get(url, headers=None, timeout=None):
         attempts["n"] += 1
         if attempts["n"] < 3:
             raise requests.ConnectionError("litellm not up yet")
@@ -83,7 +83,7 @@ def test_raises_timeout_error_after_600_seconds(monkeypatch):
     def fake_sleep(seconds):
         fake_clock["t"] += 601  # jump straight past the deadline on first sleep
 
-    monkeypatch.setattr(requests, "get", lambda url, timeout=None: FakeResponse(200, {"data": []}))
+    monkeypatch.setattr(requests, "get", lambda url, headers=None, timeout=None: FakeResponse(200, {"data": []}))
     monkeypatch.setattr(time, "time", fake_time)
     monkeypatch.setattr(time, "sleep", fake_sleep)
 
@@ -94,7 +94,19 @@ def test_raises_timeout_error_after_600_seconds(monkeypatch):
 def test_calls_update_heartbeat_on_every_iteration(monkeypatch):
     heartbeat_calls = {"n": 0}
     monkeypatch.setattr(main, "update_heartbeat", lambda: heartbeat_calls.__setitem__("n", heartbeat_calls["n"] + 1))
-    monkeypatch.setattr(requests, "get", lambda url, timeout=None: FakeResponse(200, {"data": [{"id": "ollama/m"}]}))
+    monkeypatch.setattr(requests, "get", lambda url, headers=None, timeout=None: FakeResponse(200, {"data": [{"id": "ollama/m"}]}))
     monkeypatch.setattr(time, "sleep", lambda s: None)
     main.wait_for_llm("http://litellm:4000", "m")
     assert heartbeat_calls["n"] == 1
+
+
+def test_sends_api_key_and_accepts_unprefixed_model_id(monkeypatch):
+    seen = {}
+
+    def fake_get(url, headers=None, timeout=None):
+        seen.update(headers)
+        return FakeResponse(200, {"data": [{"id": "mymodel"}]})
+
+    monkeypatch.setattr(requests, "get", fake_get)
+    assert main.wait_for_llm("http://litellm:4000", "mymodel", "sk-test") == "mymodel"
+    assert seen == {"Authorization": "Bearer sk-test"}

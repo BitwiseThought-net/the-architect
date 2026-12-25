@@ -26,18 +26,18 @@ if PROJECT_ROOT not in sys.path:
 
 class _FakeKnowledgeSource:
     """Stand-in for a CrewAI XxxKnowledgeSource class."""
-    def __init__(self, file_path=None, metadata=None, **kwargs):
-        self.file_path = file_path
+    def __init__(self, file_paths=None, metadata=None, **kwargs):
+        self.file_paths = file_paths
         self.metadata = metadata or {}
         self.kwargs = kwargs
 
     def __repr__(self):
-        return f"<FakeKnowledgeSource path={self.file_path!r} meta={self.metadata!r}>"
+        return f"<FakeKnowledgeSource paths={self.file_paths!r} meta={self.metadata!r}>"
 
     def __eq__(self, other):
         return (
             isinstance(other, _FakeKnowledgeSource)
-            and self.file_path == other.file_path
+            and self.file_paths == other.file_paths
             and self.metadata == other.metadata
         )
 
