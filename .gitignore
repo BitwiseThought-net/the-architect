@@ -239,6 +239,9 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
+# Git files
+*.patch
+
 # Project Files
 
 ollama
