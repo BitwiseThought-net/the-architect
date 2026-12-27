@@ -6,6 +6,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+import requests
+
 # Cache path locations relative to standard execution directories
 CONFIG_FILE_PATH = Path("config.json")
 
@@ -124,3 +126,32 @@ def ensure_sandbox_dir(safe_dir: str):
         except Exception as e:
             return f"❌ System Error: Failed to initialize sandbox workspace path: {str(e)}"
     return None
+
+
+def split_message(message: str, limit: int = 2000) -> list:
+    """Splits text into chunks of at most `limit` characters, preferring line breaks."""
+    chunks = []
+    while len(message) > limit:
+        cut = message.rfind("\n", 0, limit + 1)
+        if cut <= 0:
+            cut = message.rfind(" ", 0, limit + 1)
+        if cut <= 0:
+            cut = limit
+        chunks.append(message[:cut])
+        message = message[cut:].lstrip("\n ")
+    if message or not chunks:
+        chunks.append(message)
+    return chunks
+
+
+def post_discord_message(url: str, headers: dict, message: str) -> bool:
+    """Posts a message in as many parts as Discord needs, honoring its rate limit."""
+    for chunk in split_message(message):
+        for attempt in range(3):
+            res = requests.post(url, headers=headers, json={"content": chunk}, timeout=10)
+            if res.status_code != 429 or attempt == 2:
+                break
+            time.sleep(min(float(res.json().get("retry_after", 1)), 30))
+        if res.status_code not in [200, 201]:
+            return False
+    return True

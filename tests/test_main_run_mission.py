@@ -292,28 +292,14 @@ class TestTaskExecutionLoop:
         result = main.run_mission()
         assert result == "Complete Swarm Operation Successful."
 
-    def test_kickoff_exception_is_uncaught_and_propagates(
+    def test_failed_task_is_reported_and_mission_continues(
         self, isolated_cwd, no_env_leak, monkeypatch, fake_layer
     ):
-        """
-        Documents a real gap in the current implementation: unlike the
-        persist/routing block, step_crew.kickoff() itself is called
-        *outside* the try/except at the bottom of the loop (it runs, along
-        with set_mission_timeout/clear_mission_timeout, before that try
-        block begins). A framework-level exception from kickoff() is
-        therefore NOT caught here - it propagates straight out of
-        run_mission() uncaught, and because clear_mission_timeout() is
-        skipped too, it also leaves the mission-timeout SIGALRM armed.
-        This test pins down that behavior and cleans up the dangling alarm
-        itself afterward so it can't fire during a later, unrelated test.
-        """
         import signal
         _FakeCrew.kickoff_side_effect = RuntimeError("simulated framework crash")
         (isolated_cwd / "team.json").write_text(json.dumps({
-            "active_agents": [{"name": "coder", "framework": "crewai", "tasks": [{"description": "task"}]}]
+            "active_agents": [{"name": "coder", "tasks": [{"description": "one"}, {"description": "two"}]}]
         }))
-        try:
-            with pytest.raises(RuntimeError, match="simulated framework crash"):
-                main.run_mission()
-        finally:
-            signal.alarm(0)  # safety net: clear the alarm this bug leaves armed
+        assert main.run_mission() == "Swarm Operation Completed With Failures."
+        assert len(_FakeCrew.instances) == 2
+        assert signal.alarm(0) == 0  # the mission timeout was cleared

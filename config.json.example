@@ -23,5 +23,5 @@
     "TARGET_CHANNEL_ID": "",
     "RESPONSE_PREFIX_ENABLED": true
   },
-  "ledger_template": "{ \"agent\": \"{agent_name}\", \"actions_logged\": \"{result}\" }"
+  "ledger_template": { "agent": "{agent_name}", "actions_logged": "{result}" }
 }

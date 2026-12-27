@@ -18,10 +18,5 @@
   (the `.disabled` suffix means GitHub Actions will not pick it up as a
   workflow), summarize what it would do if enabled, and note this as
   something a maintainer could opt into by renaming it to `.yml`.
-- Document `.github/workflows/auto-delete-cache.vml`: note the unusual
-  `.vml` extension (not `.yml`) - flag explicitly that GitHub Actions only
-  recognizes `.yml`/`.yaml`, so this file is **not** currently an active
-  workflow regardless of its content; summarize what it appears to intend
-  to do and note this as a likely naming typo for a maintainer to fix.
 - Cross-link to `docs/reference/testing.md` for what the test suite itself
   covers, rather than duplicating test details on this page.
