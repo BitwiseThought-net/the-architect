@@ -161,7 +161,7 @@ services:
     image: ghcr.io/berriai/litellm:main-latest
     restart: always
     ports:
-      - "${LITELLM_PORT:-4000}:4000"
+      - "${INTERNAL_BIND_ADDRESS:-127.0.0.1}:${LITELLM_PORT:-4000}:4000"
     volumes:
       - ./litellm-config.yaml:/app/config.yaml:ro
     env_file:
@@ -188,7 +188,7 @@ services:
     container_name: ai-searxng
     restart: unless-stopped
     ports:
-      - "8081:8080"
+      - "${INTERNAL_BIND_ADDRESS:-127.0.0.1}:8081:8080"
     volumes:
       - ./searxng:/etc/searxng:rw
 #      - ./core-config/:/etc/searxng/:Z
@@ -210,7 +210,7 @@ services:
     image: chromadb/chroma:latest
     restart: always
     ports:
-      - "8000:8000"
+      - "${INTERNAL_BIND_ADDRESS:-127.0.0.1}:8000:8000"
     volumes:
       - ./chroma-data:/chroma/chroma
     env_file:
@@ -238,7 +238,7 @@ services:
     volumes:
       - ai_ollama_data:/root/.ollama
     ports:
-      - "${OLLAMA_PORT:-11434}:11434"
+      - "${INTERNAL_BIND_ADDRESS:-127.0.0.1}:${OLLAMA_PORT:-11434}:11434"
     env_file:
       - .env
     entrypoint: /bin/sh -c "mkdir -p plugins && ollama serve & sleep 5 && ollama pull ${MODEL_NAME} && ollama pull nomic-embed-text && wait"

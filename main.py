@@ -13,6 +13,7 @@ from lib.utils import (
     get_config_value, 
     set_mission_timeout, 
     clear_mission_timeout,
+    heartbeat_while_running,
     get_active_plugins
 )
 
@@ -316,17 +317,20 @@ def run_mission():
                     agent=agent
                 )
                 
-                step_crew = current_layer.Crew(
-                    agents=[agent],
-                    tasks=[task_instance],
-                    verbose=get_config_value("VERBOSE", True),
-                    knowledge_sources=current_knowledge_sources,
-                    embedder=embedder
-                )
-                
-                log_action(f"🚀 [Global Step #{global_task_counter}] Running {agent_name} Sub-Task {sub_idx + 1}/{len(task_entries)} on [{agent_framework}]")
-                set_mission_timeout(int(get_config_value("MISSION_TIMEOUT_SECONDS", 1800)))
-                step_result = str(step_crew.kickoff())
+                mission_timeout = int(get_config_value("MISSION_TIMEOUT_SECONDS", 1800))
+                # Building the crew embeds knowledge files, so it can be slow too
+                with heartbeat_while_running(mission_timeout):
+                    step_crew = current_layer.Crew(
+                        agents=[agent],
+                        tasks=[task_instance],
+                        verbose=get_config_value("VERBOSE", True),
+                        knowledge_sources=current_knowledge_sources,
+                        embedder=embedder
+                    )
+
+                    log_action(f"🚀 [Global Step #{global_task_counter}] Running {agent_name} Sub-Task {sub_idx + 1}/{len(task_entries)} on [{agent_framework}]")
+                    set_mission_timeout(mission_timeout)
+                    step_result = str(step_crew.kickoff())
                 clear_mission_timeout()
 
             running_context = append_context(running_context, agent_name, step_result, context_limit)
