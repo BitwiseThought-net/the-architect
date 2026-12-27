@@ -166,7 +166,7 @@ services:
     image: ghcr.io/berriai/litellm:main-latest
     restart: always
     ports:
-      - "${INTERNAL_BIND_ADDRESS:-127.0.0.1}:${LITELLM_PORT:-4000}:4000"
+      - "${LITELLM_PORT:-4000}:4000"
     volumes:
       - ./litellm-config.yaml:/app/config.yaml:ro
     env_file:
