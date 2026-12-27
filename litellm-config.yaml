@@ -2,20 +2,21 @@ model_list:
   # Add one entry per Ollama model you've pulled. Tool-calling requires a
   # model that actually supports function calling (llama3.1, qwen2.5,
   # mistral-nemo, firefunction-v2, etc.). Plain "llama3" does not reliably.
-  - model_name: llama3.1
+
+  - model_name: llama3.3
     litellm_params:
-      model: ollama_chat/llama3.1
+      model: ollama_chat/llama3.3
       api_base: http://ai-ollama:11434
 
-#  - model_name: qwen2.5
+#  - model_name: qwen3.5:9b
 #    litellm_params:
-#      model: ollama_chat/qwen2.5
-#      api_base: http://ollama:11434
+#      model: ollama_chat/qwen3.5:9b
+#      api_base: http://ai-ollama:11434
 
-  - model_name: qwen3.8:latest
-    litellm_params:
-      model: ollama_chat/qwen3.8:latest
-      api_base: http://ai-ollama:11434
+#  - model_name: qwen3.8:latest
+#    litellm_params:
+#      model: ollama_chat/qwen3.8:latest
+#      api_base: http://ai-ollama:11434
 
 litellm_settings:
   drop_params: true   # silently drop params a given model doesn't support
