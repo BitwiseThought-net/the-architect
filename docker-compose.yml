@@ -173,6 +173,9 @@ services:
       - .env
     environment:
       - OLLAMA_API_BASE=${OLLAMA_BASE_URL}
+      # litellm-config.yaml reads these two
+      - MODEL_NAME=${MODEL_NAME:?set MODEL_NAME in .env}
+      - LITELLM_OLLAMA_MODEL=ollama_chat/${MODEL_NAME:?set MODEL_NAME in .env}
       - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:-sk-change-me}
     command: ["--config", "/app/config.yaml", "--port", "4000"]
 #     command: ["--model", "ollama/${MODEL_NAME}", "--port", "4000", "--drop_params"]
