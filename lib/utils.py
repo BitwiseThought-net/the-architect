@@ -1,5 +1,8 @@
 import os
 import json
+import threading
+import time
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -45,6 +48,32 @@ def update_heartbeat():
             f.write(str(int(time.time())))
     except IOError:
         pass
+
+
+@contextmanager
+def heartbeat_while_running(max_seconds: int, interval: float = 30):
+    """
+    Keeps the heartbeat fresh while a long blocking call runs.
+
+    Beating stops after `max_seconds`, so a call that hangs past the mission
+    timeout still turns the container unhealthy and gets it restarted.
+    """
+    done = threading.Event()
+    deadline = time.monotonic() + max_seconds
+
+    def beat():
+        while time.monotonic() < deadline:
+            update_heartbeat()
+            if done.wait(interval):
+                return
+
+    thread = threading.Thread(target=beat, daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        done.set()
+        thread.join()
 
 
 def set_mission_timeout(seconds: int):
