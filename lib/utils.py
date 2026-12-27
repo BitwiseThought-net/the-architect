@@ -155,3 +155,21 @@ def post_discord_message(url: str, headers: dict, message: str) -> bool:
         if res.status_code not in [200, 201]:
             return False
     return True
+
+
+def search_web(query: str, max_results: int = 8) -> str:
+    """Searches through the local SearXNG instance and returns a short text digest."""
+    base = get_config_value("SEARXNG_URL", "http://ai-searxng:8080").rstrip("/")
+    try:
+        res = requests.get(f"{base}/search", params={"q": query, "format": "json"}, timeout=20)
+        if res.status_code == 403:
+            return "❌ Search failed: enable 'json' under search.formats in SearXNG's settings.yml."
+        res.raise_for_status()
+        results = res.json().get("results", [])[:max_results]
+    except Exception as e:
+        return f"❌ Search failed: {e}"
+    if not results:
+        return "No search results found."
+    return "\n\n".join(
+        f"{r.get('title', '')}\n{r.get('url', '')}\n{r.get('content', '')}" for r in results
+    )

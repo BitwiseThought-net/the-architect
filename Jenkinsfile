@@ -37,8 +37,8 @@ pipeline {
                         sh "mkdir -p plugins"
                         sh "cp '${DISCORD_BOT_PY}' plugins/discord_bot.py"
 
-                        sh "mkdir -p knowledge"
-                        sh "cp '${FILE_1}' knowledge/Python_Machine_Learning_Second_Edition.pdf"
+                        // docker-compose.yml mounts /media/knowledge into the container
+                        sh "cp '${FILE_1}' /media/knowledge/Python_Machine_Learning_Second_Edition.pdf"
 
                         sh "sed -i 's/\\r\$//' .env"
 

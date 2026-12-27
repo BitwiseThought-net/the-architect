@@ -1,0 +1,13 @@
+# Keep secrets and runtime data out of the image
+.env
+.env.*
+.git
+*.patch
+chroma-data
+searxng
+searxng-config
+output
+knowledge
+**/__pycache__
+.venv
+venv

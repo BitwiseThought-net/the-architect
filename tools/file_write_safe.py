@@ -5,6 +5,7 @@ from lib.utils import get_config_value, ensure_sandbox_dir
 
 @tool("file_write_safe")
 def file_write_safe(filename: str, content: str) -> str:
+    """Writes a text file, given a relative filename, into the output directory."""
     # Centralized Configuration: Dynamically look up the target output directory
     safe_dir = get_config_value("SAFE_OUTPUT_DIR", "/app/output")
 

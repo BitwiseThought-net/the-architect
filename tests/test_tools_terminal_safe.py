@@ -89,3 +89,17 @@ def test_returns_error_string_when_sandbox_dir_cannot_be_created(isolated_cwd, n
 
 def test_get_tools_returns_the_tool_function():
     assert get_tools() == [safe_terminal_exec]
+
+
+def test_shell_operators_do_not_run_extra_commands(isolated_cwd, no_env_leak, monkeypatch):
+    monkeypatch.setenv("SAFE_OUTPUT_DIR", str(isolated_cwd))
+    safe_terminal_exec("python -V; touch escaped && touch escaped2")
+    assert not (isolated_cwd / "escaped").exists()
+    assert not (isolated_cwd / "escaped2").exists()
+
+
+def test_secrets_are_not_passed_to_the_subprocess(isolated_cwd, no_env_leak, monkeypatch):
+    monkeypatch.setenv("SAFE_OUTPUT_DIR", str(isolated_cwd))
+    monkeypatch.setenv("MY_API_KEY", "do-not-leak")
+    result = safe_terminal_exec("python -c \"import os; print(os.environ.get('MY_API_KEY'))\"")
+    assert "do-not-leak" not in result

@@ -219,9 +219,8 @@ specifies otherwise.
 
 ### `discord` (`ai_io/discord.py`) and `webhook` (`ai_io/webhook.py`)
 Both post agent output to a Discord channel via the Discord Bot REST API
-(not an actual webhook, despite the name) using a bot token, and both
-register a `discord_interaction` tool available to every agent for the same
-purpose. They differ only in where their config falls back to if the
+(not an actual webhook, despite the name) using a bot token. `discord.py`
+registers the `discord_interaction` tool available to every agent. They also differ in where their config falls back to if the
 in-file `SETTINGS` dict is left blank: `discord.py` falls back to
 `config.json`'s nested `DISCORD_BOT_SETTINGS` object; `webhook.py` falls
 back to flat top-level `BOT_TOKEN`/`SERVER_ID`/`CHANNEL_ID` config keys.
