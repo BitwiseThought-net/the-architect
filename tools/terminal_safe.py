@@ -1,17 +1,27 @@
+import os
+import shlex
+import re
 import subprocess
 from ai_layer.orchestrator import tool
 from lib.utils import get_config_value, ensure_sandbox_dir
 
 
+SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD", re.IGNORECASE)
+
+
 @tool("safe_terminal_exec")
 def safe_terminal_exec(command: str) -> str:
+    """Runs a python or pytest command inside the output directory and returns what it printed."""
     # Centralized Configurations: Pull workspace and timeout properties
     safe_dir = get_config_value("SAFE_OUTPUT_DIR", "/app/output")
     exec_timeout = int(get_config_value("TOOL_EXEC_TIMEOUT", 30))
 
     # Security Check: Only allow clean, verified execution commands
-    allowed_prefixes = ["python ", "pytest ", "python3 "]
-    if not any(command.startswith(p) for p in allowed_prefixes):
+    try:
+        args = shlex.split(command)
+    except ValueError as e:
+        return f"❌ Execution Failed: could not parse the command: {e}"
+    if len(args) < 2 or args[0] not in ("python", "python3", "pytest"):
         return "❌ Security Violation: Only 'python' and 'pytest' execution patterns are permitted."
 
     # Security Check: Prevent path traversal breakouts inside tool args
@@ -24,9 +34,11 @@ def safe_terminal_exec(command: str) -> str:
 
     try:
         # Run the validation script strictly using the dynamic safe_dir as the working directory root
+        # No shell, so ";", "|" and "&&" are passed along as plain arguments
+        env = {k: v for k, v in os.environ.items() if not SECRET_NAME.search(k)}
         result = subprocess.run(
-            command,
-            shell=True,
+            args,
+            env=env,
             cwd=safe_dir,
             capture_output=True,
             text=True,

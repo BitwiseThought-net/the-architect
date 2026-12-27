@@ -1,6 +1,4 @@
-import os
-import subprocess
-import requests
+from lib.utils import search_web
 from crewai import (
     Agent as NativeAgent,
     Task as NativeTask,
@@ -35,49 +33,17 @@ tool = native_tool
 FileReadTool = NativeFileReadTool
 FileWriterTool = NativeFileWriterTool
 
-# --- INLINE SECURE SHELL EXECUTION FALLBACK ---
-# FIXED: Subclassed BaseTool to satisfy Pydantic structure compilation constraints
-class NativeShellInterpreter(BaseTool):
-    name: str = "terminal_execution_tool"
-    description: str = "Executes arbitrary shell commands inside the application workspace container environment."
+# No unrestricted shell is offered to agents. Use tools/terminal_safe.py.
 
-    def _run(self, command: str) -> str:
-        """Executes terminal parameters safely and returns output packages."""
-        try:
-            res = subprocess.run(
-                command,
-                shell=True,
-                capture_output=True,
-                text=True,
-                timeout=60
-            )
-            out = res.stdout if res.stdout else ""
-            err = res.stderr if res.stderr else ""
-            return f"Stdout: {out}\nStderr: {err}"
-        except Exception as e:
-            return f"Execution Failed: {str(e)}"
-
-EXECTool = NativeShellInterpreter
-
-# --- INLINE SECURE SEARCH FALLBACK ---
-# FIXED: Subclassed BaseTool to satisfy Pydantic structure compilation constraints
-class NativeDuckDuckGoSearch(BaseTool):
-    name: str = "duckduckgo_search"
+# --- WEB SEARCH (local SearXNG) ---
+class NativeSearxngSearch(BaseTool):
+    name: str = "duckduckgo_search"  # kept so existing team files and prompts still match
     description: str = "Search the web for real-time technical documentation, requirements, and standards."
 
     def _run(self, query: str) -> str:
-        """Executes an unauthenticated search query pass against the public index."""
-        url = "duckduckgo.com"
-        headers = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64; rv:109.0) Gecko/20100101 Firefox/119.0"}
-        try:
-            response = requests.post(url, data={"q": query}, headers=headers, timeout=10)
-            if response.status_code == 200:
-                return response.text[:8000]
-            return f"⚠️ Search index rejected query with status: {response.status_code}"
-        except Exception as e:
-            return f"❌ Search execution failed: {str(e)}"
+        return search_web(query)
 
-DuckDuckGoSearchTool = NativeDuckDuckGoSearch
+DuckDuckGoSearchTool = NativeSearxngSearch
 
 # --- KNOWLEDGE LOADER MAPPINGS ---
 class Knowledge:

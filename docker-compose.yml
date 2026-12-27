@@ -21,7 +21,6 @@ services:
     tty: true
     volumes:
       - ai_memory:/app/.crewai
-      - .:/app/config_mount:ro
       - ./plugins:/app/plugins:ro
       - ./output:/app/output
 #      - ./knowledge:/app/knowledge
@@ -36,6 +35,12 @@ services:
       - OPENAI_API_BASE=${LITELLM_BASE_URL:-http://litellm:4000}
       - CHROMA_API_BASE=http://chromadb:8000
       - CREWAI_STORAGE_DIR=/app/.crewai
+      # The agents don't need these, so blank out what env_file would pass in
+      - GITHUB_PERSONAL_ACCESS_TOKEN=
+      - MCPO_API_KEY=
+      - ADMIN_EMAIL=
+      - ADMIN_PASSWORD=
+      - WEBUI_SECRET_KEY=
       # Must match the key the litellm service starts with
       - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:-sk-change-me}
     depends_on:

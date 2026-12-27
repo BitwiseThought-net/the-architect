@@ -50,6 +50,8 @@ def load_agent_and_tools(agent_config, llm):
         except Exception as e:
             log_warn(f"Failed to load tool {t_name}: {e}")
 
+    agent_config.setdefault("backstory", f"Expert {agent_name} operative.")
+
     ai_io_dir = os.path.join(os.path.dirname(__file__), "ai_io")
     if os.path.exists(ai_io_dir):
         try:
@@ -70,7 +72,7 @@ def load_agent_and_tools(agent_config, llm):
                                     if reg_data.get("identity_prefix"):
                                         agent_config['backstory'] += f"\n\nIMPORTANT: Start every response with '{agent_name}: '."
                     except Exception as e:
-                        pass
+                        log_warn(f"Failed to register plugin ai_io/{module_name}: {e}")
         except Exception as e:
             log_warn(f"Failed parsing registration hooks inside ai_io module bundle: {e}")
 
@@ -93,7 +95,7 @@ def load_agent_and_tools(agent_config, llm):
         agent = _layer.Agent(
             role=agent_config.get("role", agent_name),
             goal=agent_config.get("task_description", "Execute mission assignments"),
-            backstory=agent_config.get("backstory", f"Expert {agent_name} operative."),
+            backstory=agent_config["backstory"],
             llm=native_llm,
             tools=all_tools
         )

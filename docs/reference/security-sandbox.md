@@ -25,13 +25,9 @@
   commands starting with `python `, `pytest `, or `python3 ` (rejects
   everything else), separately rejects any command containing `..`, runs
   via `subprocess.run(..., cwd=SAFE_OUTPUT_DIR, timeout=TOOL_EXEC_TIMEOUT)`
-  (config key, default `30` seconds). Contrast with the **unrestricted**
-  `tools/terminal.py` (framework-native `EXECTool`, e.g.
-  `NativeShellInterpreter` in `ai_layer/crewai.py`, which runs arbitrary
-  shell commands with only a 60-second timeout and no allow-list) - flag
-  this contrast prominently, since including `terminal.py` in a `team.json`
-  agent's tools effectively grants unrestricted shell access inside the
-  container.
+  (config key, default `30` seconds). No shell is involved. CrewAI agents get no unrestricted shell
+  (`tools/terminal.py` returns no tools there). Note that allowed Python code
+  can still do anything the container can, so this is not a full sandbox.
 - Document the `agents/auditor_safe.py` agent's role as a *process*-level
   control (an LLM agent whose goal/backstory is to review other agents'
   proposed code/paths for sandbox compliance) versus the *code*-level
@@ -40,7 +36,7 @@
 - Document the container-level sandbox boundary: the `the-architect`
   service's `output/` volume mount in `docker-compose.yml` is the only
   writable host path exposed by default (`SAFE_OUTPUT_DIR=/app/output`
-  maps to `./output` on the host), and `config_mount`/`plugins` are mounted
+  maps to `./output` on the host), and `plugins` is mounted
   read-only (`:ro`).
 - Note the `CONTRIBUTING.md` "Security & Sandbox Constraints" section's
   requirements for anyone adding new tools/plugins (must use

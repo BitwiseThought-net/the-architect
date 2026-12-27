@@ -70,7 +70,7 @@ def broadcast_status(message: str) -> bool:
 
 def register():
     return {
-        "tools": [discord_interaction],
+        "tools": [],  # discord.py already provides this tool to agents
         "enabled_for": ["*"],
         "identity_prefix": SETTINGS.get("RESPONSE_PREFIX_ENABLED", True),
     }

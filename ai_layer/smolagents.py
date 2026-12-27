@@ -4,6 +4,7 @@ from typing import List, Dict, Any
 
 # smolagents imports are isolated purely to this factory connector file
 from smolagents import CodeAgent, LiteLLMModel, Tool
+from lib.utils import search_web
 
 # --- UNIFIED INTERFACE CLASSES ---
 class LLM:
@@ -151,5 +152,4 @@ class DuckDuckGoSearchTool(Tool):
         self.inputs = {"query": {"type": "string", "description": "The search query string"}}
         self.output_type = "string"
     def forward(self, query: str) -> str:
-        # Simple dynamic web scraper pass-through stub
-        return f"Simulated search results for query parameter: {query}"
+        return search_web(query)
