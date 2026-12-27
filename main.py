@@ -163,33 +163,29 @@ def persist_agent_knowledge(agent_name: str, framework: str, task_index: int, de
     )
     
     active_template = agent_template or get_config_value("ledger_template", fallback_template)
-    
+    values = dict(
+        agent_name=agent_name,
+        framework=framework,
+        timestamp=timestamp,
+        task_index=task_index,
+        description=description,
+        result=result,
+    )
+
+    def render(template):
+        stem = f"knowledge_ledger_{agent_name}_task_{task_index}_{timestamp}"
+        if isinstance(template, dict):
+            ledger = {k: str(v).format(**values) for k, v in template.items()}
+            return f"{stem}.json", json.dumps(ledger, indent=2)
+        return f"{stem}.txt", template.format(**values)
+
     try:
-        if isinstance(active_template, dict):
-            filename = f"knowledge_ledger_{agent_name}_task_{task_index}_{timestamp}.json"
-            structured_ledger = {}
-            for k, v in active_template.items():
-                templated_val = str(v).format(
-                    agent_name=agent_name,
-                    framework=framework,
-                    timestamp=timestamp,
-                    task_index=task_index,
-                    description=description,
-                    result=result
-                )
-                structured_ledger[k] = templated_val
-            ledger_content = json.dumps(structured_ledger, indent=2)
-        else:
-            filename = f"knowledge_ledger_{agent_name}_task_{task_index}_{timestamp}.txt"
-            ledger_content = active_template.format(
-                agent_name=agent_name,
-                framework=framework,
-                timestamp=timestamp,
-                task_index=task_index,
-                description=description,
-                result=result
-            )
-            
+        try:
+            filename, ledger_content = render(active_template)
+        except Exception as e:
+            log_warn(f"Invalid ledger_template ({e!r}); using the built-in template instead.")
+            filename, ledger_content = render(fallback_template)
+
         target_path = os.path.join(knowledge_dir, filename)
         with open(target_path, "w", encoding="utf-8") as f:
             f.write(ledger_content)
@@ -245,6 +241,7 @@ def run_mission():
     log_action("Starting hot-swappable nested hybrid agent execution pipeline...")
     running_context = ""
     global_task_counter = 1
+    failed_tasks = 0
 
     if target_agent_name and not any(a['name'].lower() == target_agent_name for a in active_agents):
         log_error(f"Mission aborted: no active agent named '{target_agent_name}' in {team_file}."); return
@@ -317,21 +314,30 @@ def run_mission():
                     agent=agent
                 )
                 
-                mission_timeout = int(get_config_value("MISSION_TIMEOUT_SECONDS", 1800))
-                # Building the crew embeds knowledge files, so it can be slow too
-                with heartbeat_while_running(mission_timeout):
-                    step_crew = current_layer.Crew(
-                        agents=[agent],
-                        tasks=[task_instance],
-                        verbose=get_config_value("VERBOSE", True),
-                        knowledge_sources=current_knowledge_sources,
-                        embedder=embedder
-                    )
+                try:
+                    mission_timeout = int(get_config_value("MISSION_TIMEOUT_SECONDS", 1800))
+                    # Building the crew embeds knowledge files, so it can be slow too
+                    with heartbeat_while_running(mission_timeout):
+                        step_crew = current_layer.Crew(
+                            agents=[agent],
+                            tasks=[task_instance],
+                            verbose=get_config_value("VERBOSE", True),
+                            knowledge_sources=current_knowledge_sources,
+                            embedder=embedder
+                        )
 
-                    log_action(f"🚀 [Global Step #{global_task_counter}] Running {agent_name} Sub-Task {sub_idx + 1}/{len(task_entries)} on [{agent_framework}]")
-                    set_mission_timeout(mission_timeout)
-                    step_result = str(step_crew.kickoff())
-                clear_mission_timeout()
+                        log_action(f"🚀 [Global Step #{global_task_counter}] Running {agent_name} Sub-Task {sub_idx + 1}/{len(task_entries)} on [{agent_framework}]")
+                        set_mission_timeout(mission_timeout)
+                        step_result = str(step_crew.kickoff())
+                except Exception as e:
+                    log_error(f"❌ Task {sub_idx + 1} for agent {agent_name} failed: {e}")
+                    failed_tasks += 1
+                    running_context = append_context(running_context, agent_name, "This task failed and produced no result.", context_limit)
+                    if int(get_config_value("MAX_RETRIES", 3)) <= 1:
+                        while True: update_heartbeat(); time.sleep(60)
+                    continue
+                finally:
+                    clear_mission_timeout()
 
             running_context = append_context(running_context, agent_name, step_result, context_limit)
 
@@ -371,6 +377,10 @@ def run_mission():
                 log_error(f"❌ Critical failure execution phase on sub-task {sub_idx + 1} for agent {agent_name}: {e}")
                 if int(get_config_value("MAX_RETRIES", 3)) <= 1:
                     while True: update_heartbeat(); time.sleep(60)
+
+    if failed_tasks:
+        log_error(f"Mission finished with {failed_tasks} failed task(s).")
+        return "Swarm Operation Completed With Failures."
 
     log_action("All aggregated steps inside the nested hybrid multi-framework pipeline completed successfully.")
     return "Complete Swarm Operation Successful."

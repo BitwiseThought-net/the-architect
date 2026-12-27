@@ -1,6 +1,6 @@
 import requests
 from ai_layer.orchestrator import tool
-from lib.utils import get_config_value
+from lib.utils import get_config_value, post_discord_message
 
 # --- PLUGIN METADATA ---
 INFO = {
@@ -47,8 +47,7 @@ def _send_msg(message: str) -> bool:
     url = f"https://discord.com/api/v10/channels/{CHANNEL_ID}/messages"
     headers = {"Authorization": f"Bot {BOT_TOKEN}", "Content-Type": "application/json"}
     try:
-        res = requests.post(url, headers=headers, json={"content": message}, timeout=10)
-        return res.status_code in [200, 201]
+        return post_discord_message(url, headers, message)
     except Exception:
         return False
 

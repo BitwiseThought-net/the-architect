@@ -62,7 +62,7 @@ class TestPersistAgentKnowledgeDictTemplate:
 
 
 class TestPersistAgentKnowledgeErrorHandling:
-    def test_template_missing_placeholder_key_does_not_raise(self, isolated_cwd, no_env_leak, caplog):
+    def test_template_missing_placeholder_key_falls_back_to_builtin(self, isolated_cwd, no_env_leak, caplog):
         # str.format on a template referencing an unknown field raises KeyError,
         # which persist_agent_knowledge should catch and log rather than crash
         # the whole mission pipeline over a formatting mistake in one agent's
@@ -76,6 +76,7 @@ class TestPersistAgentKnowledgeErrorHandling:
             result="result",
             agent_template=bad_template,
         )
-        # No exception propagated; nothing should have been written since
-        # formatting failed before the open() call.
-        assert not glob.glob(str(isolated_cwd / "knowledge" / "*"))
+        # The result is kept by falling back to the built-in template.
+        (ledger,) = glob.glob(str(isolated_cwd / "knowledge" / "*"))
+        with open(ledger, encoding="utf-8") as f:
+            assert "result" in f.read()
